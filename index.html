@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sweet Match Puzzle</title>
+    <style>
+        :root {
+            --pink-main: #ffafcc;
+            --pink-dark: #fb6f92;
+            --white-soft: #fff1f2;
+        }
+
+        body { 
+            margin: 0; overflow: hidden; 
+            background-color: var(--pink-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        canvas { display: block; }
+
+        /* UI Styling */
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; justify-content: center; align-items: center;
+            background: rgba(255, 175, 204, 0.8);
+            z-index: 10; transition: 0.5s;
+        }
+
+        #menu {
+            background: white; padding: 40px; border-radius: 30px;
+            text-align: center; box-shadow: 0 10px 30px rgba(251, 111, 146, 0.3);
+            border: 5px solid var(--pink-dark);
+        }
+
+        h1 { color: var(--pink-dark); font-size: 3rem; margin-bottom: 10px; text-shadow: 2px 2px #ffe5ec; }
+        
+        .btn-start {
+            background: var(--pink-dark); color: white; border: none;
+            padding: 15px 50px; font-size: 1.5rem; border-radius: 50px;
+            cursor: pointer; transition: 0.3s; font-weight: bold;
+            box-shadow: 0 5px 0 #c94b6d;
+        }
+
+        .btn-start:hover { transform: translateY(-3px); box-shadow: 0 8px 0 #c94b6d; }
+        .btn-start:active { transform: translateY(2px); box-shadow: 0 2px 0 #c94b6d; }
+
+        #hud {
+            position: absolute; top: 20px; left: 0; width: 100%;
+            display: flex; justify-content: space-around;
+            color: var(--pink-dark); font-size: 24px; font-weight: bold;
+            pointer-events: none; z-index: 5;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="hud">
+        <div>SKOR: <span id="scoreText">0</span></div>
+        <div>NYAWA: <span id="lifeText">❤️❤️❤️</span></div>
+    </div>
+
+    <div id="ui-layer">
+        <div id="menu">
+            <h1 id="mainTitle">SWEET PUZZLE</h1>
+            <p style="color: #ff8fab;">Tangkap item yang warnanya sama!</p>
+            <button class="btn-start" onclick="startGame()">MULAI</button>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreText = document.getElementById('scoreText');
+        const lifeText = document.getElementById('lifeText');
+        const uiLayer = document.getElementById('ui-layer');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let score = 0;
+        let lives = 3;
+        let gameActive = false;
+        let items = [];
+        const colors = ['#ff4d6d', '#ffb3c1', '#ffffff']; // Variasi warna pink/putih
+
+        // Audio Placeholder
+        const popSound = new Audio('https://www.soundjay.com/buttons/sounds/button-37.mp3');
+        const failSound = new Audio('https://www.soundjay.com/buttons/sounds/button-10.mp3');
+
+        class Player {
+            constructor() {
+                this.width = 120;
+                this.height = 20;
+                this.x = canvas.width / 2 - this.width / 2;
+                this.y = canvas.height - 100;
+                this.color = colors[0];
+            }
+            draw() {
+                // Gambar Mangkok/Wadah Modern
+                ctx.fillStyle = 'white';
+                ctx.beginPath();
+                ctx.roundRect(this.x, this.y, this.width, this.height, 10);
+                ctx.fill();
+                // Indikator Warna yang harus ditangkap
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x + this.width/2, this.y + 40, 15, 0, Math.PI*2);
+                ctx.fill();
+                ctx.strokeStyle = "white";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+        }
+
+        class PuzzleItem {
+            constructor() {
+                this.size = 30;
+                this.x = Math.random() * (canvas.width - this.size);
+                this.y = -50;
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+                this.speed = 3 + Math.random() * 4;
+            }
+            update() { this.y += this.speed; }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = 'rgba(0,0,0,0.1)';
+                // Gambar Bintang/Kotak Bulat
+                ctx.beginPath();
+                ctx.roundRect(this.x, this.y, this.size, this.size, 8);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        const player = new Player();
+
+        function spawnItem() {
+            if(gameActive) {
+                items.push(new PuzzleItem());
+                setTimeout(spawnItem, 800);
+            }
+        }
+
+        // Ganti warna target setiap 5 detik
+        setInterval(() => {
+            player.color = colors[Math.floor(Math.random() * colors.length)];
+        }, 5000);
+
+        function startGame() {
+            score = 0;
+            lives = 3;
+            items = [];
+            gameActive = true;
+            scoreText.innerText = score;
+            updateLives();
+            uiLayer.style.display = 'none';
+            spawnItem();
+            animate();
+        }
+
+        function updateLives() {
+            lifeText.innerText = "❤️".repeat(lives);
+        }
+
+        function gameOver() {
+            gameActive = false;
+            uiLayer.style.display = 'flex';
+            document.getElementById('mainTitle').innerText = "GAME OVER";
+            document.getElementById('mainTitle').style.color = "#ff4d6d";
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            player.x = e.clientX - player.width / 2;
+        });
+
+        function animate() {
+            if(!gameActive) return;
+
+            // Background HD Pink Modern
+            let grd = ctx.createRadialGradient(canvas.width/2, canvas.height/2, 5, canvas.width/2, canvas.height/2, canvas.width);
+            grd.addColorStop(0, "#fff1f2");
+            grd.addColorStop(1, "#ffafcc");
+            ctx.fillStyle = grd;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            player.draw();
+
+            items.forEach((item, index) => {
+                item.update();
+                item.draw();
+
+                // Cek Tangkapan
+                if (item.y + item.size > player.y && item.x > player.x && item.x < player.x + player.width) {
+                    if(item.color === player.color) {
+                        score += 10;
+                        popSound.play();
+                    } else {
+                        lives--;
+                        failSound.play();
+                    }
+                    scoreText.innerText = score;
+                    updateLives();
+                    items.splice(index, 1);
+                    if(lives <= 0) gameOver();
+                }
+
+                // Jika jatuh ke bawah
+                if(item.y > canvas.height) {
+                    items.splice(index, 1);
+                }
+            });
+
+            requestAnimationFrame(animate);
+        }
+    </script>
+</body>
+</html>
